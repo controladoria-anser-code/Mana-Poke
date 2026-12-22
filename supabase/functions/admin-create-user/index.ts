@@ -8,6 +8,7 @@ type CreateUserBody = {
   fullName?: unknown
   password?: unknown
   role?: unknown
+  accessProfileId?: unknown
 }
 
 const validRoles = new Set<Role>(['admin', 'gestor', 'operador', 'viewer'])
@@ -71,11 +72,14 @@ Deno.serve(async (request) => {
 
   const { data: callerProfile, error: profileLookupError } = await adminClient
     .from('profiles')
-    .select('role, enabled, account_id')
+    .select('role, enabled, account_id, access_profiles(is_admin)')
     .eq('id', caller.id)
     .single()
 
-  if (profileLookupError || callerProfile?.role !== 'admin' || !callerProfile.enabled) {
+  const callerIsAdmin =
+    (callerProfile?.access_profiles as { is_admin?: boolean } | null)?.is_admin ?? callerProfile?.role === 'admin'
+
+  if (profileLookupError || !callerIsAdmin || !callerProfile?.enabled) {
     return jsonResponse({ error: 'Somente administradores podem criar usuários.' }, 403)
   }
 
@@ -91,7 +95,30 @@ Deno.serve(async (request) => {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
   const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : ''
   const password = typeof body.password === 'string' ? body.password : ''
-  const role = typeof body.role === 'string' && validRoles.has(body.role as Role) ? (body.role as Role) : null
+  let role = typeof body.role === 'string' && validRoles.has(body.role as Role) ? (body.role as Role) : null
+  const accessProfileId = typeof body.accessProfileId === 'string' ? body.accessProfileId : null
+  let accessProfile: { id: string; is_admin: boolean; permissions: string[] } | null = null
+
+  // Perfil de acesso editável (tela a tela). O papel legado é derivado dele.
+  if (accessProfileId) {
+    const { data: found } = await adminClient
+      .from('access_profiles')
+      .select('id, is_admin, permissions')
+      .eq('id', accessProfileId)
+      .eq('account_id', accountId)
+      .maybeSingle()
+    if (!found) {
+      return jsonResponse({ error: 'Perfil de acesso inválido.' }, 400)
+    }
+    accessProfile = found as { id: string; is_admin: boolean; permissions: string[] }
+    role = accessProfile.is_admin
+      ? 'admin'
+      : accessProfile.permissions.includes('custos')
+        ? 'gestor'
+        : accessProfile.permissions.includes('producao')
+          ? 'operador'
+          : 'viewer'
+  }
 
   if (!email || !email.includes('@')) {
     return jsonResponse({ error: 'E-mail inválido.' }, 400)
@@ -109,7 +136,7 @@ Deno.serve(async (request) => {
     email,
     email_confirm: true,
     password,
-    user_metadata: { full_name: fullName || null, account_id: accountId, role },
+    user_metadata: { full_name: fullName || null, account_id: accountId, role, access_profile_id: accessProfile?.id ?? null },
   })
 
   if (createError || !created.user) {
@@ -118,7 +145,13 @@ Deno.serve(async (request) => {
 
   const { error: profileUpdateError } = await adminClient
     .from('profiles')
-    .update({ enabled: true, full_name: fullName || null, role, account_id: accountId })
+    .update({
+      enabled: true,
+      full_name: fullName || null,
+      role,
+      account_id: accountId,
+      ...(accessProfile ? { access_profile_id: accessProfile.id } : {}),
+    })
     .eq('id', created.user.id)
     .select('id')
     .single()

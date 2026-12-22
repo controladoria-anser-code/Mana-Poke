@@ -1,17 +1,17 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
-import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
-import { dateKey, formatRangeLabel, parseDateKey, type PeriodMode } from '../lib/period'
+import { useEffect, useRef, useState } from 'react'
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { calendarDateFormatter, dateKey, parseDateKey, type PeriodMode } from '../lib/period'
 
-const periodOptions: { value: PeriodMode; label: string }[] = [
+const presetOptions: { value: Exclude<PeriodMode, 'custom'>; label: string }[] = [
   { value: 'today', label: 'Hoje' },
   { value: '7d', label: 'Semanal' },
   { value: '30d', label: 'Mensal' },
   { value: '12m', label: 'Anual' },
-  { value: 'custom', label: 'Personalizado' },
 ]
 
 const weekdayLabels = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
-const calendarMonthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
+const monthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
+const shortFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' })
 
 function capitalize(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1)
@@ -30,118 +30,137 @@ function buildCalendarCells(viewDate: Date) {
   return cells
 }
 
-const quickRanges: { label: string; days: number | 'month' }[] = [
-  { label: '7 dias', days: 7 },
-  { label: '30 dias', days: 30 },
-  { label: '90 dias', days: 90 },
-  { label: 'Este mês', days: 'month' },
-]
+type Range = { from: string; to: string }
 
-function DateRangeCalendar({
-  from,
-  to,
-  onChange,
+function quickRanges(): { label: string; range: () => Range }[] {
+  const lastDays = (days: number) => () => {
+    const today = new Date()
+    const start = new Date(today)
+    start.setDate(start.getDate() - (days - 1))
+    return { from: dateKey(start), to: dateKey(today) }
+  }
+  return [
+    { label: 'Últimos 7 dias', range: lastDays(7) },
+    { label: 'Últimos 30 dias', range: lastDays(30) },
+    { label: 'Últimos 90 dias', range: lastDays(90) },
+    {
+      label: 'Este mês',
+      range: () => {
+        const today = new Date()
+        return { from: dateKey(new Date(today.getFullYear(), today.getMonth(), 1)), to: dateKey(today) }
+      },
+    },
+    {
+      label: 'Mês passado',
+      range: () => {
+        const today = new Date()
+        return {
+          from: dateKey(new Date(today.getFullYear(), today.getMonth() - 1, 1)),
+          to: dateKey(new Date(today.getFullYear(), today.getMonth(), 0)),
+        }
+      },
+    },
+  ]
+}
+
+function shortRange(from: string, to: string) {
+  const a = parseDateKey(from)
+  const b = parseDateKey(to)
+  const thisYear = new Date().getFullYear()
+  if (a.getFullYear() === thisYear && b.getFullYear() === thisYear) {
+    return `${shortFormatter.format(a)} – ${shortFormatter.format(b)}`
+  }
+  return `${calendarDateFormatter.format(a)} – ${calendarDateFormatter.format(b)}`
+}
+
+function RangePopover({
+  initial,
+  onApply,
   onClose,
-  triggerRef,
 }: {
-  from: string
-  to: string
-  onChange: (from: string, to: string) => void
+  initial: Range
+  onApply: (range: Range) => void
   onClose: () => void
-  triggerRef: RefObject<HTMLButtonElement | null>
 }) {
-  const [viewDate, setViewDate] = useState(() => (to ? parseDateKey(to) : new Date()))
+  const [draft, setDraft] = useState<Range>(initial)
   const [hoverKey, setHoverKey] = useState<string | null>(null)
-  const popoverRef = useRef<HTMLDivElement>(null)
+  const [viewDate, setViewDate] = useState(() => {
+    const base = initial.to ? parseDateKey(initial.to) : new Date()
+    return new Date(base.getFullYear(), base.getMonth(), 1)
+  })
 
-  useEffect(() => {
-    function handleOutside(event: MouseEvent) {
-      const target = event.target as Node
-      if (popoverRef.current?.contains(target)) return
-      if (triggerRef.current?.contains(target)) return
-      onClose()
-    }
-    document.addEventListener('mousedown', handleOutside)
-    return () => document.removeEventListener('mousedown', handleOutside)
-  }, [onClose, triggerRef])
-
-  const picking = Boolean(from) && !to
+  const picking = Boolean(draft.from) && !draft.to
+  const todayKey = dateKey(new Date())
   const cells = buildCalendarCells(viewDate)
+  const rangeStart = picking && hoverKey ? (hoverKey < draft.from ? hoverKey : draft.from) : draft.from
+  const rangeEnd = picking && hoverKey ? (hoverKey < draft.from ? draft.from : hoverKey) : draft.to
 
-  function handlePick(key: string) {
+  function pick(key: string) {
     if (!picking) {
-      onChange(key, '')
+      setDraft({ from: key, to: '' })
       return
     }
-    if (key < from) {
-      onChange(key, from)
-    } else {
-      onChange(from, key)
-    }
-    onClose()
+    setDraft(key < draft.from ? { from: key, to: draft.from } : { from: draft.from, to: key })
   }
 
-  function applyQuickRange(days: number | 'month') {
-    const today = new Date()
-    const start = days === 'month' ? new Date(today.getFullYear(), today.getMonth(), 1) : new Date(today)
-    if (days !== 'month') start.setDate(start.getDate() - (days - 1))
-    onChange(dateKey(start), dateKey(today))
-    setViewDate(today)
-    onClose()
-  }
-
-  const rangeStart = picking && hoverKey ? (hoverKey < from ? hoverKey : from) : from
-  const rangeEnd = picking && hoverKey ? (hoverKey < from ? from : hoverKey) : to
+  const summary =
+    draft.from && draft.to
+      ? `${calendarDateFormatter.format(parseDateKey(draft.from))} – ${calendarDateFormatter.format(parseDateKey(draft.to))}`
+      : draft.from
+        ? `${calendarDateFormatter.format(parseDateKey(draft.from))} – escolha o dia final`
+        : 'Escolha o dia inicial'
 
   return (
-    <div className="period-filter-popover" ref={popoverRef}>
-      <div className="date-range-popover-inner">
-        <div className="date-range-quick-picks">
-          {quickRanges.map((preset) => (
-            <button key={preset.label} onClick={() => applyQuickRange(preset.days)} type="button">
+    <div className="pf-pop" role="dialog" aria-label="Escolher período">
+      <div className="pf-pop-body">
+        <div className="pf-quick">
+          {quickRanges().map((preset) => (
+            <button key={preset.label} type="button" onClick={() => onApply(preset.range())}>
               {preset.label}
             </button>
           ))}
         </div>
-        <div className="date-range-calendar">
-          <div className="date-range-popover-header">
+        <div className="pf-cal">
+          <div className="pf-cal-head">
             <button
               aria-label="Mês anterior"
-              onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() - 1, 1))}
               type="button"
+              onClick={() => setViewDate((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))}
             >
               <ChevronLeft size={16} />
             </button>
-            <strong>{capitalize(calendarMonthFormatter.format(viewDate))}</strong>
+            <strong>{capitalize(monthFormatter.format(viewDate))}</strong>
             <button
               aria-label="Próximo mês"
-              onClick={() => setViewDate((date) => new Date(date.getFullYear(), date.getMonth() + 1, 1))}
               type="button"
+              onClick={() => setViewDate((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))}
             >
               <ChevronRight size={16} />
             </button>
           </div>
-          <div className="date-range-weekdays">
+          <div className="pf-week">
             {weekdayLabels.map((weekday, index) => (
               <span key={`${weekday}-${index}`}>{weekday}</span>
             ))}
           </div>
-          <div className="date-range-grid" onMouseLeave={() => setHoverKey(null)}>
+          <div className="pf-grid" onMouseLeave={() => setHoverKey(null)}>
             {cells.map(({ date, inMonth }, index) => {
               const key = dateKey(date)
               const isStart = key === rangeStart
               const isEnd = key === rangeEnd
-              const inRange = Boolean(rangeStart) && Boolean(rangeEnd) && key > rangeStart && key < rangeEnd
-              const isToday = key === dateKey(new Date())
+              const inRange = Boolean(rangeStart && rangeEnd) && key > rangeStart && key < rangeEnd
               const col = index % 7
-              const roundLeft = isStart || (inRange && col === 0)
-              const roundRight = isEnd || (inRange && col === 6)
+              const hasBand = Boolean(rangeStart && rangeEnd) && rangeStart !== rangeEnd
               const classNames = [
-                'date-range-day',
-                !inMonth && 'outside',
-                (isStart || isEnd) && 'selected',
-                inRange && 'in-range',
-                isToday && 'today',
+                'pf-day',
+                !inMonth && 'out',
+                (isStart || isEnd) && 'sel',
+                hasBand && isStart && 'band-start',
+                hasBand && isEnd && 'band-end',
+                inRange && 'band',
+                inRange && col === 0 && 'row-start',
+                inRange && col === 6 && 'row-end',
+                key === todayKey && 'today',
               ]
                 .filter(Boolean)
                 .join(' ')
@@ -149,25 +168,31 @@ function DateRangeCalendar({
                 <button
                   className={classNames}
                   key={key}
-                  onClick={() => handlePick(key)}
-                  onMouseEnter={() => setHoverKey(key)}
-                  style={
-                    inRange || isStart || isEnd
-                      ? {
-                          borderTopLeftRadius: roundLeft ? 8 : 0,
-                          borderBottomLeftRadius: roundLeft ? 8 : 0,
-                          borderTopRightRadius: roundRight ? 8 : 0,
-                          borderBottomRightRadius: roundRight ? 8 : 0,
-                        }
-                      : undefined
-                  }
                   type="button"
+                  onClick={() => pick(key)}
+                  onMouseEnter={() => setHoverKey(key)}
                 >
-                  {date.getDate()}
+                  <span>{date.getDate()}</span>
                 </button>
               )
             })}
           </div>
+        </div>
+      </div>
+      <div className="pf-foot">
+        <span className="pf-summary">{summary}</span>
+        <div className="pf-actions">
+          <button className="btn sm" type="button" onClick={onClose}>
+            Cancelar
+          </button>
+          <button
+            className="btn sm pri"
+            type="button"
+            disabled={!draft.from || !draft.to}
+            onClick={() => onApply(draft)}
+          >
+            Aplicar
+          </button>
         </div>
       </div>
     </div>
@@ -189,51 +214,68 @@ export function PeriodFilterBar({
   setCustomTo: (value: string) => void
   setPeriodMode: (mode: PeriodMode) => void
 }) {
-  const [pickerOpen, setPickerOpen] = useState(false)
-  const pickerTriggerRef = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onPointer(event: MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const customActive = periodMode === 'custom' && Boolean(customFrom && customTo)
+  const customLabel = customActive ? shortRange(customFrom, customTo) : 'Personalizado'
 
   return (
-    <div className="period-filter-bar">
-      <div className="chart-period-filter">
-        {periodOptions.map((option) => (
+    <div className="pf" ref={rootRef}>
+      <div className="pf-seg" role="group" aria-label="Período">
+        {presetOptions.map((option) => (
           <button
-            className={periodMode === option.value ? 'active' : ''}
+            className={periodMode === option.value ? 'on' : ''}
             key={option.value}
-            onClick={() => {
-              setPeriodMode(option.value)
-              if (option.value === 'custom') setPickerOpen(true)
-            }}
             type="button"
+            onClick={() => {
+              setOpen(false)
+              setPeriodMode(option.value)
+            }}
           >
             {option.label}
           </button>
         ))}
+        <button
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          className={`pf-custom${periodMode === 'custom' ? ' on' : ''}${open ? ' open' : ''}`}
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          title={customActive ? 'Alterar período personalizado' : 'Escolher um período'}
+        >
+          <Calendar size={14} />
+          <span>{customLabel}</span>
+          <ChevronDown className="pf-chev" size={14} />
+        </button>
       </div>
-      {periodMode === 'custom' && (
-        <div className="period-filter-custom">
-          <button
-            aria-label="Selecionar período"
-            className={`date-range-trigger-icon${pickerOpen ? ' open' : ''}`}
-            onClick={() => setPickerOpen((value) => !value)}
-            ref={pickerTriggerRef}
-            type="button"
-          >
-            <Calendar size={14} />
-          </button>
-          <span className="period-filter-range-label">{formatRangeLabel(customFrom, customTo)}</span>
-          {pickerOpen && (
-            <DateRangeCalendar
-              from={customFrom}
-              onChange={(nextFrom, nextTo) => {
-                setCustomFrom(nextFrom)
-                setCustomTo(nextTo)
-              }}
-              onClose={() => setPickerOpen(false)}
-              to={customTo}
-              triggerRef={pickerTriggerRef}
-            />
-          )}
-        </div>
+      {open && (
+        <RangePopover
+          initial={periodMode === 'custom' ? { from: customFrom, to: customTo } : { from: '', to: '' }}
+          onApply={(range) => {
+            setCustomFrom(range.from)
+            setCustomTo(range.to)
+            setPeriodMode('custom')
+            setOpen(false)
+          }}
+          onClose={() => setOpen(false)}
+        />
       )}
     </div>
   )

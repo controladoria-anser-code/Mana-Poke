@@ -91,6 +91,28 @@ A migração `202608030002`:
 
 Depois, implante as 4 funções listadas no passo 4 de "Instalação nova" e **habilite os cadastros públicos** no Supabase Auth (a orientação antiga de desabilitar cadastro público não se aplica mais — cadastro público agora é como uma nova conta/cliente entra no sistema).
 
+### Estoques, produção em duas etapas, auditoria, fichas e perfis (`202611180001`)
+
+Esta atualização troca toda a área logada. **Rode a migração antes de publicar o frontend novo**, nesta ordem:
+
+1. No SQL Editor, execute `supabase/migrations/202611180001_estoque_producao_auditoria.sql`.
+2. Implante as funções novas/alteradas:
+
+```bash
+npx supabase functions deploy admin-create-user
+npx supabase functions deploy admin-delete-user
+```
+
+3. Publique o frontend.
+
+A migração é aditiva: nenhuma linha existente é apagada ou alterada (o teste `tests/db/migration.test.ts` carrega o schema anterior, insere dados, roda a migração e confere tabela por tabela). O que ela faz com o que já existe:
+
+- cria um **Estoque principal** por conta e atribui a ele todo movimento e todo item; o estoque começa com **auditoria de abertura pendente** (até contar, o sistema não bloqueia saída sem saldo);
+- cria 4 **perfis de acesso** por conta equivalentes aos papéis atuais (Administrador, Gestor, Operador, Leitor) e liga cada usuário ao perfil do seu papel; os perfis passam a ser editáveis tela a tela em Cadastros › Usuários. A coluna `profiles.role` continua e é mantida em sincronia;
+- lotes antigos ficam como finalizados, sem subproduto e sem mexer no estoque (como sempre foi); lotes novos baixam o bruto do insumo ao iniciar e dão entrada do líquido no subproduto ao finalizar;
+- fichas antigas viram **prato** com tamanho "Único", com a mesma quantidade de cada ingrediente;
+- movimentos de estoque deixam de ser apagados: passam a ser **cancelados com motivo** (ficam riscados no histórico). Entradas, saídas, transferências, lotes e auditorias só são gravados pelas funções do banco, que checam permissão e saldo.
+
 ## Stripe
 
 1. No [dashboard do Stripe](https://dashboard.stripe.com), crie 3 produtos com preços recorrentes mensais, um para cada plano: **Chefe no Controle**, **Chefe de Cozinha**, **Chefe Executivo**. Anote o ID de cada `price` (começa com `price_...`).
@@ -147,7 +169,13 @@ No Supabase Auth, configure a URL final da Vercel como Site URL e Redirect URL. 
 - `proteins`: catálogo, custo atual, meta e estado ativo — escopado por conta.
 - `batches`: lotes, custo congelado e dados de anulação — escopado por conta.
 - `batch_edit_logs`: trilha imutável das correções, com autor, justificativa e valores anterior/novo.
-- `production_responsibles`: responsáveis disponíveis no formulário.
-- `app_settings`: limite sem produção e janela dos indicadores, por conta.
+- `production_responsibles`: equipe da cozinha (quem produz no tablet), com ativo/inativo.
+- `app_settings`: limite sem produção, janela dos indicadores e meta de CMV, por conta.
+- `access_profiles`: perfis de acesso editáveis (telas permitidas); `profiles.access_profile_id` aponta para o perfil.
+- `stock_locations`: estoques (câmara fria, estoque seco...), com o estado da auditoria de abertura.
+- `proteins.kind`: `insumo` ou `subproduto`; `subproduct_sources` liga cada subproduto aos insumos de origem.
+- `stock_movements`: entradas, saídas, produção, transferências (pares ligados por `transfer_group`), ajustes e saldo inicial, sempre com estoque; cancelados ficam com motivo. Correções em `stock_movement_logs`.
+- `stock_audits` / `stock_audit_items` / `stock_audit_logs`: auditorias (contagem cega), itens contados e correções.
+- `recipes` / `recipe_items`: fichas de prato (tamanhos e preço por tamanho) e de preparo (rendimento), com preparos como ingrediente.
 
 As regras críticas vivem no banco: RLS controla linhas (incluindo o isolamento entre contas e o bloqueio por assinatura vencida via `account_has_access`), privilégios controlam colunas, triggers calculam e protegem os valores do lote e funções protegidas realizam edições auditáveis, anulações e alterações de papel — todas verificando que o alvo pertence à mesma conta de quem chama.

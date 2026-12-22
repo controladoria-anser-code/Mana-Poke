@@ -1,69 +1,120 @@
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800;900&family=Geist+Mono:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap');
 
+/*
+ * Design tokens — padrão "Controle do Chefe" (sidebar cinza-clara, área branca,
+ * títulos com toque de serifa itálica em vermelho, cards finos com faixa de status).
+ * Os nomes antigos (--coral, --lime, --glass...) continuam existindo como apelidos
+ * para que todos os componentes herdem a nova paleta.
+ */
 :root,
 :root[data-theme='light'] {
-  --teal: #d6431a;
-  --teal-mid: #e85f3c;
-  --teal-light: #d6431a;
-  --teal-dim: #fbe7e0;
-  --coral: #d6431a;
-  --coral-mid: #e85f3c;
-  --coral-dim: #fbe7e0;
-  --lime: #4f8f30;
-  --lime-dim: #e9f5e1;
-  --amber: #b8790a;
-  --amber-dim: #faf0dc;
-  --danger: #c8383d;
-  --danger-dim: #fbe5e5;
-  --bg: #f7f1e8;
-  --surface: #ffffff;
-  --card: #faf5ec;
-  --border: #e7dbc9;
-  --border2: #d6c4ac;
-  --text: #2a1810;
-  --muted: #83705f;
-  --glass: rgba(255, 255, 255, 0.6);
-  --glass-border: rgba(255, 255, 255, 0.9);
-  --glow-1: rgba(214, 67, 26, 0.22);
-  --glow-2: rgba(184, 121, 10, 0.18);
-  --glow-3: rgba(79, 143, 48, 0.12);
+  --bg: #ffffff;
+  --bg2: #f7f7f6;
+  --panel: #ffffff;
+  --line: #e9e9e7;
+  --line2: #dddddb;
+  --fg: #171717;
+  --dim: #9b9b96;
+  --accent: #d92d20;
+  --accent2: #e5483b;
+  --accentbg: #fef3f2;
+  --accentline: #fbd0cb;
+  --onaccent: #ffffff;
+  --ink: #141414;
+  --onink: #ffffff;
+  --ok: #15803d;
+  --okbg: #effaf2;
+  --okline: #bfe3c9;
+  --warn: #b45309;
+  --warnbg: #fff8eb;
+  --warnline: #f6dda6;
+  --bad: #c0261b;
+  --badbg: #fef3f2;
+  --badline: #f6c9c4;
+  --info: #2563eb;
+  --infobg: #eff5ff;
+  --new: #7c3aed;
+  --newbg: #f5f0ff;
+  --shade: #1717172e;
+  --track: #efefed;
+  --hover: #efefed;
+  --stripe-ok: #22c55e;
+  --stripe-warn: #f59e0b;
+  --stripe-info: #3b82f6;
+
+  /* apelidos legados */
+  --teal: var(--accent);
+  --teal-mid: var(--accent2);
+  --teal-light: var(--accent);
+  --teal-dim: var(--accentbg);
+  --coral: var(--accent);
+  --coral-mid: var(--accent2);
+  --coral-dim: var(--accentbg);
+  --lime: var(--ok);
+  --lime-dim: var(--okbg);
+  --amber: var(--warn);
+  --amber-dim: var(--warnbg);
+  --danger: var(--bad);
+  --danger-dim: var(--badbg);
+  --surface: var(--panel);
+  --card: var(--bg2);
+  --border: var(--line);
+  --border2: var(--line2);
+  --text: var(--fg);
+  --muted: #6b6b67;
+  --glass: var(--panel);
+  --glass-border: var(--line);
+  --glow-1: transparent;
+  --glow-2: transparent;
+  --glow-3: transparent;
+  color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --teal: #ff5836;
-  --teal-mid: #ff7a5c;
-  --teal-light: #ff5836;
-  --teal-dim: rgba(255, 88, 54, 0.12);
-  --coral: #ff5836;
-  --coral-mid: #ff7a5c;
-  --coral-dim: rgba(255, 88, 54, 0.14);
-  --lime: #7ed957;
-  --lime-dim: rgba(126, 217, 87, 0.14);
-  --amber: #ffb43d;
-  --amber-dim: rgba(255, 180, 61, 0.14);
-  --danger: #ff6b6b;
-  --danger-dim: rgba(255, 107, 107, 0.14);
-  --bg: #140b08;
-  --surface: #22140d;
-  --card: #2a1911;
-  --border: rgba(255, 220, 190, 0.09);
-  --border2: rgba(255, 220, 190, 0.22);
-  --text: #fbf3ea;
-  --muted: #a8917d;
-  --glass: rgba(42, 25, 17, 0.55);
-  --glass-border: rgba(255, 220, 190, 0.16);
-  --glow-1: rgba(255, 88, 54, 0.3);
-  --glow-2: rgba(255, 180, 61, 0.2);
-  --glow-3: rgba(126, 217, 87, 0.1);
+  --bg: #111111;
+  --bg2: #171717;
+  --panel: #181818;
+  --line: #2a2a29;
+  --line2: #353533;
+  --fg: #ededec;
+  --dim: #74746f;
+  --accent: #f0574b;
+  --accent2: #f47268;
+  --accentbg: #2a1614;
+  --accentline: #5a2520;
+  --ink: #f1f1f0;
+  --onink: #141414;
+  --ok: #4ade80;
+  --okbg: #122219;
+  --okline: #1f4a2f;
+  --warn: #fbbf24;
+  --warnbg: #2a210f;
+  --warnline: #5a4516;
+  --bad: #f87171;
+  --badbg: #2a1614;
+  --badline: #5a2520;
+  --info: #7cb2ff;
+  --infobg: #132036;
+  --new: #b794ff;
+  --newbg: #221a36;
+  --shade: #000000a0;
+  --track: #262625;
+  --hover: #232322;
+  --muted: #a3a3a0;
+  color-scheme: dark;
 }
 
 :root {
-  --sans: 'Geist', system-ui, sans-serif;
-  --heading: 'Geist', system-ui, sans-serif;
-  --mono: 'Geist Mono', ui-monospace, Consolas, monospace;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --heading: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Inter', system-ui, sans-serif;
+  --code: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  --serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
   color: var(--text);
   background: var(--bg);
   font-family: var(--sans);
+  font-size: 14px;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -76,20 +127,14 @@
 
 html {
   background: var(--bg);
-  transition: background-color 0.2s ease;
 }
 
 body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  background-image:
-    radial-gradient(1200px 700px at 100% -12%, var(--glow-1), transparent 60%),
-    radial-gradient(900px 800px at -12% 108%, var(--glow-2), transparent 55%),
-    radial-gradient(800px 600px at 60% 40%, var(--glow-3), transparent 65%);
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  background: var(--bg);
+  color: var(--text);
 }
 
 button,
@@ -97,13 +142,26 @@ input,
 select,
 textarea {
   font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 code {
   padding: 2px 6px;
   border-radius: 4px;
-  color: var(--teal);
-  background: var(--teal-dim);
-  font-family: var(--mono);
+  color: var(--accent);
+  background: var(--accentbg);
+  font-family: var(--code);
   font-size: 0.9em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }

@@ -27,6 +27,13 @@ function batch(overrides: Partial<Batch> = {}): Batch {
     voided_at: null,
     voided_by: null,
     yield_pct: 80,
+    subproduct_id: null,
+    status: 'done',
+    started_at: null,
+    finished_at: null,
+    source_location_id: null,
+    dest_location_id: null,
+    moves_stock: false,
     ...overrides,
   }
 }
@@ -42,6 +49,13 @@ const protein: Protein = {
   slug: 'atum',
   target_yield: 85,
   unit: 'kg',
+  kind: 'insumo',
+  purchase_unit: null,
+  purchase_factor: 1,
+  correction_factor: 1,
+  default_location_id: null,
+  stock_controlled: true,
+  notes: null,
 }
 
 describe('métricas de rendimento', () => {
